@@ -1452,7 +1452,7 @@ GPUKernels test_fastest_kernel()
 
 /* copy of the init and test functions for troubleshooting and playing around */
 
-void CL_test(cl_int devnumber)
+int CL_test(cl_int devnumber)
 {
   cl_int status;
   size_t dev_s;
@@ -1783,39 +1783,55 @@ if (mystuff.more_classes == 1)  strcat(program_options, " -DMORE_CLASSES");
 
   // program_options can be overridden by setting en environment variable AMD_OCL_BUILD_OPTIONS
 
-  status = clBuildProgram(program, 1, &devices[devnumber], program_options, NULL, NULL);
+  status = build_program(program, devices[devnumber], program_options);
   {
       cl_int logstatus;
       char *buildLog = NULL;
       size_t buildLogSize = 0;
       logstatus = clGetProgramBuildInfo (program, devices[devnumber], CL_PROGRAM_BUILD_LOG,
-                buildLogSize, buildLog, &buildLogSize);
+                0, NULL, &buildLogSize);
       if(logstatus != CL_SUCCESS)
       {
-        std::cerr << "Error " << logstatus << " (" << ClErrorString(logstatus) << "): clGetProgramBuildInfo failed.";
+        std::cerr << "Error " << logstatus << " (" << ClErrorString(logstatus) << "): clGetProgramBuildInfo failed.\n";
+        buildLogSize = 0;
       }
-      buildLog = (char*)calloc(buildLogSize,1);
-      if(buildLog == NULL)
+      if (buildLogSize > 0)
       {
-        std::cerr << "\noom\n";
+        buildLog = (char*)calloc(buildLogSize + 1, 1);
+        if(buildLog == NULL)
+        {
+          std::cerr << "\noom\n";
+        }
+        else
+        {
+          logstatus = clGetProgramBuildInfo (program, devices[devnumber], CL_PROGRAM_BUILD_LOG,
+                    buildLogSize, buildLog, NULL);
+          if(logstatus != CL_SUCCESS)
+          {
+            std::cerr << "Error " << logstatus << " (" << ClErrorString(logstatus) << "): clGetProgramBuildInfo failed.\n";
+          }
+          else
+          {
+            std::cout << " \n\tBUILD OUTPUT\n";
+            std::cout << buildLog << std::endl;
+            std::cout << " \tEND OF BUILD OUTPUT\n";
+          }
+          free(buildLog);
+        }
       }
-
-      logstatus = clGetProgramBuildInfo (program, devices[devnumber], CL_PROGRAM_BUILD_LOG,
-                buildLogSize, buildLog, NULL);
-      if(logstatus != CL_SUCCESS)
-      {
-        std::cerr << "Error " << logstatus << " (" << ClErrorString(logstatus) << "): clGetProgramBuildInfo failed.";
-        free(buildLog);
-      }
-
-      std::cout << " \n\tBUILD OUTPUT\n";
-      std::cout << buildLog << std::endl;
-      std::cout << " \tEND OF BUILD OUTPUT\n";
-      free(buildLog);
-    std::cerr<<"Error " << status << " (" << ClErrorString(status) << "): clBuildProgram\n";
+    if (status != CL_SUCCESS)
+    {
+      std::cerr<<"Error " << status << " (" << ClErrorString(status) << "): clBuildProgram\n";
+    }
   }
 
   free(source);
+
+  if (status != CL_SUCCESS)
+  {
+    // the kernels can't be created from a program that failed to build
+    return ERR_INIT;
+  }
 
   /* get kernel by name */
 
@@ -1826,6 +1842,11 @@ if (mystuff.more_classes == 1)  strcat(program_options, " -DMORE_CLASSES");
     if(status != CL_SUCCESS)
     {
       std::cerr<<"Error " << status << " (" << ClErrorString(status) << "): Creating Kernel " << kernel_info[i].kernelname << " from program. (clCreateKernel)\n";
+      if (i == _TEST_MOD_)
+      {
+        // this is the kernel the test below runs
+        return ERR_INIT;
+      }
     }
   }
 
@@ -2067,6 +2088,7 @@ if (mystuff.more_classes == 1)  strcat(program_options, " -DMORE_CLASSES");
     printArray("RES", mystuff.h_RES, 32, 0);
 
   }
+  return ERR_OK;
 }
 
 #ifdef __cplusplus
