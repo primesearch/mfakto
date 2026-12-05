@@ -169,25 +169,22 @@ jobs:
         os: [macos-15-intel, macos-15, macos-26-intel, macos-26]
       fail-fast: false
     env:
-      # needed for Homebrew 4.6.4 and above
-      HOMEBREW_DEVELOPER: '1'
-      # Just because we use a new builder doesn't mean we don't want the build to run on an older OS
+      # just because we use a new runner doesn't mean we don't want the build
+      # to work on an older OS
       MACOSX_DEPLOYMENT_TARGET: 10.13
     steps:
     - uses: actions/checkout@v7
 
-    # - name: Install dependencies
-    #   run: |
-    #     brew install pocl
-
-    # workaround for PoCL 7.0[.x] issues - see https://github.com/actions/runner-images/issues/12775#issuecomment-3226624291
-    - name: Install PoCL 6.0.1
+    - name: Install dependencies
       run: |
-        pocl_commit="165dae39781a8150f265d2fae6ea036964dbaad8"
-        pocl_rb_link="https://raw.githubusercontent.com/Homebrew/homebrew-core/$pocl_commit/Formula/p/pocl.rb"
-        mkdir -p /tmp/pocl
-        curl -fsSL "$pocl_rb_link" -o /tmp/pocl/pocl.rb
-        brew install --formula /tmp/pocl/pocl.rb
+        brew install pocl
+        # not necessary but useful for debugging
+        brew list --versions pocl
+        
+        # In the event of a breaking change, a downgrade to an older PoCL
+        # version may be needed: https://docs.brew.sh/Versions
+        #
+        # Please note this has not been tested.
 
     - name: Build with PoCL
       run: |
