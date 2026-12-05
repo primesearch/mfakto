@@ -169,9 +169,8 @@ jobs:
         os: [macos-15-intel, macos-15, macos-26-intel, macos-26]
       fail-fast: false
     env:
-      # needed for Homebrew 4.6.4 and above
-      HOMEBREW_DEVELOPER: '1'
-      # Just because we use a new builder doesn't mean we don't want the build to run on an older OS
+      # just because we use a new runner doesn't mean we don't want the build
+      # to work on an older OS
       MACOSX_DEPLOYMENT_TARGET: 10.13
     steps:
     - uses: actions/checkout@v7
