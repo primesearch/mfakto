@@ -178,6 +178,14 @@ jobs:
     - name: Install dependencies
       run: |
         brew install pocl
+        # not necessary but useful for debugging
+        brew list --versions pocl
+        
+        # In the event of a breaking change, a downgrade to an older PoCL
+        # version may be needed:
+        # https://github.com/kubestellar/homebrew-tap/blob/main/runbooks/formula-rollback.md
+        #
+        # Please note this has not been tested.
 
     - name: Build with PoCL
       run: |
