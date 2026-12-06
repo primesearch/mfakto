@@ -1349,8 +1349,7 @@ int main(int argc, char **argv)
         tmp = (int)strtol(argv[i+1],&ptr,10);
       else
         tmp = 0;
-      perftest(tmp, devicenumber);
-      return ERR_OK;
+      return perftest(tmp, devicenumber) == 0 ? ERR_OK : ERR_RUNTIME;
     }
     else if(!strcmp((char*)"--timertest", argv[i]))
     {

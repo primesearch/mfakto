@@ -1160,12 +1160,14 @@ GPUKernels test_gpu_tf_kernels(cl_uint par, int *failed)
   do
   {
     timer_init(&timer);
-    if (tf_class_opencl (k+use_class, k+use_class+num_fcs*mystuff.num_classes, &mystuff, BARRETT79_MUL32_GS) == RET_ERROR)
+    int ret = tf_class_opencl (k+use_class, k+use_class+num_fcs*mystuff.num_classes, &mystuff, BARRETT79_MUL32_GS);
+    if (ret == RET_ERROR)
     {
       printf("\nERROR: factoring run failed while calibrating\n");
       *failed = 1;
       return UNKNOWN_KERNEL;
     }
+    if (ret == RET_QUIT) return UNKNOWN_KERNEL; /* aborted by ^C: the timing is of no use */
     time1 = (double)timer_diff(&timer);
 //  printf("%llu FCs, %f ms\n", num_fcs, time1/1000.0);
     num_fcs <<=1;
@@ -1179,12 +1181,14 @@ GPUKernels test_gpu_tf_kernels(cl_uint par, int *failed)
   for (use_kernel = BARRETT79_MUL32_GS; use_kernel < UNKNOWN_GS_KERNEL; use_kernel++)
   {
     timer_init(&timer);
-    if (tf_class_opencl (k+use_class, k+use_class+num_fcs*mystuff.num_classes, &mystuff, (GPUKernels)use_kernel) == RET_ERROR)
+    int ret = tf_class_opencl (k+use_class, k+use_class+num_fcs*mystuff.num_classes, &mystuff, (GPUKernels)use_kernel);
+    if (ret == RET_ERROR)
     {
       printf("\nERROR: factoring run with kernel %s failed\n", kernel_info[use_kernel].kernelname);
       *failed = 1;
       return UNKNOWN_KERNEL;
     }
+    if (ret == RET_QUIT) break; /* aborted by ^C: don't rank the partial timing */
     time1 = (double)timer_diff(&timer);
     putchar('.'); fflush(stdout);
     insert_time(time1, time2, use_kernel, idxs, use_kernel - BARRETT79_MUL32_GS);
@@ -1284,7 +1288,8 @@ int test_tf_kernels(cl_uint par, int devicenumber)
       mystuff.exponent=exps[i];
       int failed;
       test_gpu_tf_kernels((cl_uint) par, &failed);
-      if (failed || QUIT_COUNT(&mystuff)) break;
+      if (failed) return ERR_RUNTIME;
+      if (QUIT_COUNT(&mystuff)) break;
     }
   }
   else
@@ -1412,8 +1417,13 @@ int perftest(int par, int devicenumber)
   test_gpu_sieve((cl_uint)par);
 
   // 5. TF kernels
-  test_tf_kernels((cl_uint)par, devicenumber);
+  int result = test_tf_kernels((cl_uint)par, devicenumber);
 
+  if (result != 0)
+  {
+    printf("\nPerformance test failed\n");
+    return result;
+  }
   printf("\nPerformance test finished\n");
 
   return 0;

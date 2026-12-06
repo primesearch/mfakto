@@ -3392,10 +3392,11 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
 
   /* only adjust sieve_primes if there was no keyboard input handled */
   int kb_input = handle_kb_input(mystuff);
-  if (kb_input < 0)
+  /* The class itself is complete. Report its factors below before returning the error, so that they aren't lost. */
+  int kb_failed = (kb_input < 0);
+  if (kb_failed)
   {
     std::cerr << "Error: GPU sieve initialization failed in tf_class_opencl()\n";
-    return RET_ERROR;
   }
 
   if(kb_input == 0 && mystuff->stats.cpu_wait >= 0.0f)
@@ -3497,6 +3498,8 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
   {
     print_factor(mystuff, factorsfound, NULL, 0.0);
   }
+
+  if (kb_failed) return RET_ERROR; /* this class's factors are reported, but the rest of the range wasn't tested */
 
   return factorsfound;
 }
