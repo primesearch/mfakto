@@ -34,6 +34,9 @@ along with mfaktc (mfakto).  If not, see <http://www.gnu.org/licenses/>.
 #include "gpusieve.h"
 #include <stdio.h>
 #include <iostream>
+#include <cstdlib>
+#include <cerrno>
+#include <limits>
 
 
 static void print_menu(mystuff_t *mystuff)
@@ -199,14 +202,15 @@ static void use_next_kernel(mystuff_t *mystuff)
 static void handle_menu(mystuff_t *mystuff)
 {
     const int new_value_buffer_size = 50;
-    int choice, new_value;
+    int choice                      = 0;
+    int new_value                   = 0;
     char choice_string[10], new_value_string[new_value_buffer_size];
 
     for (;;) {
         print_menu(mystuff);
         std::cout << "Change setting number: ";
-        char *res = fgets(choice_string, 9, stdin); // std:cin does not allow empty input
-        choice    = atoi(choice_string);
+        // std::cin does not allow empty input
+        char *res = fgets(choice_string, sizeof(choice_string), stdin);
 
         // this should not happen
         if (res == NULL) {
@@ -214,20 +218,58 @@ static void handle_menu(mystuff_t *mystuff)
             break;
         }
 
-        if (choice == -1) // quit
+        // parse menu choice safely
+        char *choice_end   = nullptr;
+        errno              = 0;
+        long parsed_choice = std::strtol(choice_string, &choice_end, 10);
+        if (choice_end == choice_string || (*choice_end != '\n' && *choice_end != '\0') || errno == ERANGE ||
+            parsed_choice < std::numeric_limits<int>::min() || parsed_choice > std::numeric_limits<int>::max()) {
+            std::cout << "Invalid setting number\n";
+            continue;
+        }
+        choice = static_cast<int>(parsed_choice);
+
+        // quit
+        if (choice == -1)
         {
             if (mystuff->verbosity > 0) printf("\nExiting\n");
             QUIT_INCREMENT(mystuff);
             break;
         }
+        // continue
         if (choice == 0) {
             if (mystuff->verbosity > 0) printf("\nContinuing\n");
-            break; // continue
+            break;
         }
-        std::cout << "Change setting number " << choice << " to:";
-        std::cin.width(new_value_buffer_size);
-        std::cin >> new_value_string;
-        new_value = atoi(new_value_string);
+
+        std::cout << "Change setting number " << choice << " to: ";
+        std::cin.getline(new_value_string, new_value_buffer_size);
+
+        if (std::cin.fail()) {
+            if (std::cin.eof()) {
+                std::cout << "Error reading standard input (stdin)\n";
+                break;
+            }
+            // input exceeded 49 characters
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            std::cout << "Input too long (exceeds maximum of 49 characters)\n";
+            continue;
+        }
+
+        // only parse new_value as an integer for first seven cases
+        if (choice >= 1 && choice <= 7) {
+            char *val_end   = nullptr;
+            errno           = 0;
+            long parsed_val = std::strtol(new_value_string, &val_end, 10);
+            if (val_end == new_value_string || *val_end != '\0' || errno == ERANGE || parsed_val < std::numeric_limits<int>::min() ||
+                parsed_val > std::numeric_limits<int>::max()) {
+                std::cout << "Invalid numeric value\n";
+                continue;
+            }
+            new_value = static_cast<int>(parsed_val);
+        }
+
         switch (choice) {
         case 1:
             set_sieve_primes(mystuff, new_value);
@@ -259,6 +301,7 @@ static void handle_menu(mystuff_t *mystuff)
         }
     }
 }
+
 
 void check_and_do_reinit(mystuff_t *saved_mystuff, mystuff_t *mystuff)
 {
