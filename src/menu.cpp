@@ -198,58 +198,66 @@ static void use_next_kernel(mystuff_t *mystuff)
 
 static void handle_menu(mystuff_t *mystuff)
 {
-  int choice, new_value;
-  char choice_string[10], new_value_string[50];
+    const int new_value_buffer_size = 50;
+    int choice, new_value;
+    char choice_string[10], new_value_string[new_value_buffer_size];
 
-  for (;;)
-  {
-    print_menu(mystuff);
-    std::cout << "Change setting number: ";
-    char* res = fgets(choice_string, 9, stdin); // std:cin does not allow empty input
-    choice = atoi(choice_string);
+    for (;;) {
+        print_menu(mystuff);
+        std::cout << "Change setting number: ";
+        char *res = fgets(choice_string, 9, stdin); // std:cin does not allow empty input
+        choice    = atoi(choice_string);
 
-    // this should not happen
-    if (res == NULL) {
-        std::cout << "Error reading standard input (stdin)\n";
-        break;
-    }
+        // this should not happen
+        if (res == NULL) {
+            std::cout << "Error reading standard input (stdin)\n";
+            break;
+        }
 
-    if (choice == -1)       // quit
-    {
-      if (mystuff->verbosity > 0) printf("\nExiting\n");
-      QUIT_INCREMENT(mystuff);
-      break;
+        if (choice == -1) // quit
+        {
+            if (mystuff->verbosity > 0) printf("\nExiting\n");
+            QUIT_INCREMENT(mystuff);
+            break;
+        }
+        if (choice == 0) {
+            if (mystuff->verbosity > 0) printf("\nContinuing\n");
+            break; // continue
+        }
+        std::cout << "Change setting number " << choice << " to:";
+        std::cin.width(new_value_buffer_size);
+        std::cin >> new_value_string;
+        new_value = atoi(new_value_string);
+        switch (choice) {
+        case 1:
+            set_sieve_primes(mystuff, new_value);
+            break;
+        case 2:
+            set_sieve_size(mystuff, new_value);
+            break;
+        case 3:
+            set_sieve_process_size(mystuff, new_value);
+            break;
+        case 4:
+            mystuff->sieve_primes_adjust = new_value;
+            break;
+        case 5:
+            mystuff->flush = new_value;
+            break;
+        case 6:
+            mystuff->verbosity = new_value;
+            break;
+        case 7:
+            mystuff->printmode = new_value;
+            break;
+        case 8:
+            set_kernel(mystuff, new_value_string);
+            break;
+        default:
+            std::cout << new_value_string << "? What's this?\n";
+            break;
+        }
     }
-    if (choice == 0)
-    {
-      if (mystuff->verbosity > 0) printf("\nContinuing\n");
-      break; // continue
-    }
-    std::cout << "Change setting number " << choice << " to:";
-    std::cin >> new_value_string;
-    new_value = atoi(new_value_string);
-    switch (choice)
-    {
-      case 1: set_sieve_primes(mystuff, new_value);
-              break;
-      case 2: set_sieve_size(mystuff, new_value);
-              break;
-      case 3: set_sieve_process_size(mystuff, new_value);
-              break;
-      case 4: mystuff->sieve_primes_adjust = new_value;
-              break;
-      case 5: mystuff->flush = new_value;
-              break;
-      case 6: mystuff->verbosity = new_value;
-              break;
-      case 7: mystuff->printmode = new_value;
-              break;
-      case 8: set_kernel(mystuff, new_value_string);
-              break;
-      default: std::cout << new_value_string << "? What's this?\n";
-              break;
-    }
-  }
 }
 
 void check_and_do_reinit(mystuff_t *saved_mystuff, mystuff_t *mystuff)
