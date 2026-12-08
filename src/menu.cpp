@@ -37,6 +37,8 @@ along with mfaktc (mfakto).  If not, see <http://www.gnu.org/licenses/>.
 #include <cstdlib>
 #include <cerrno>
 #include <limits>
+#include <cstring>
+#include <cstdio>
 
 
 static void print_menu(mystuff_t *mystuff)
@@ -216,6 +218,24 @@ static void handle_menu(mystuff_t *mystuff)
         if (res == NULL) {
             std::cout << "Error reading standard input (stdin)\n";
             break;
+        }
+
+        // ensure the complete choice line is read
+        if (std::strchr(choice_string, '\n') == nullptr) {
+            int ch = std::getchar();
+
+            if (ch != '\n' && ch != EOF) {
+                // input exceeded the buffer; discard the remainder
+                while ((ch = std::getchar()) != '\n' && ch != EOF) {}
+
+                std::cout << "Setting number exceeded buffer length\n";
+                continue;
+            }
+
+            if (ch == EOF && std::ferror(stdin)) {
+                std::cout << "Error reading standard input (stdin)\n";
+                break;
+            }
         }
 
         // parse menu choice safely
