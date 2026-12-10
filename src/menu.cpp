@@ -34,6 +34,11 @@ along with mfaktc (mfakto).  If not, see <http://www.gnu.org/licenses/>.
 #include "gpusieve.h"
 #include <stdio.h>
 #include <iostream>
+#include <cstdlib>
+#include <cerrno>
+#include <limits>
+#include <cstring>
+#include <cstdio>
 
 
 static void print_menu(mystuff_t *mystuff)
@@ -198,58 +203,123 @@ static void use_next_kernel(mystuff_t *mystuff)
 
 static void handle_menu(mystuff_t *mystuff)
 {
-  int choice, new_value;
-  char choice_string[10], new_value_string[50];
+    const int new_value_buffer_size = 50;
+    int choice                      = 0;
+    int new_value                   = 0;
+    char choice_string[10], new_value_string[new_value_buffer_size];
 
-  for (;;)
-  {
-    print_menu(mystuff);
-    std::cout << "Change setting number: ";
-    char* res = fgets(choice_string, 9, stdin); // std:cin does not allow empty input
-    choice = atoi(choice_string);
+    for (;;) {
+        print_menu(mystuff);
+        std::cout << "Change setting number: ";
+        // std::cin does not allow empty input
+        char *res = fgets(choice_string, sizeof(choice_string), stdin);
 
-    // this should not happen
-    if (res == NULL) {
-        std::cout << "Error reading standard input (stdin)\n";
-        break;
-    }
+        // this should not happen
+        if (res == NULL) {
+            std::cout << "Error reading standard input (stdin)\n";
+            break;
+        }
 
-    if (choice == -1)       // quit
-    {
-      if (mystuff->verbosity > 0) printf("\nExiting\n");
-      QUIT_INCREMENT(mystuff);
-      break;
+        // ensure the complete choice line is read
+        if (std::strchr(choice_string, '\n') == nullptr) {
+            int ch = std::getchar();
+
+            if (ch != '\n' && ch != EOF) {
+                // input exceeded the buffer; discard the remainder
+                while ((ch = std::getchar()) != '\n' && ch != EOF) {}
+
+                std::cout << "Setting number exceeded buffer length\n";
+                continue;
+            }
+
+            if (ch == EOF && std::ferror(stdin)) {
+                std::cout << "Error reading standard input (stdin)\n";
+                break;
+            }
+        }
+
+        // parse menu choice safely
+        char *choice_end   = nullptr;
+        errno              = 0;
+        long parsed_choice = std::strtol(choice_string, &choice_end, 10);
+        if (choice_end == choice_string || (*choice_end != '\n' && *choice_end != '\0') || errno == ERANGE ||
+            parsed_choice < std::numeric_limits<int>::min() || parsed_choice > std::numeric_limits<int>::max()) {
+            std::cout << "Invalid setting number\n";
+            continue;
+        }
+        choice = static_cast<int>(parsed_choice);
+
+        // quit
+        if (choice == -1)
+        {
+            if (mystuff->verbosity > 0) printf("\nExiting\n");
+            QUIT_INCREMENT(mystuff);
+            break;
+        }
+        // continue
+        if (choice == 0) {
+            if (mystuff->verbosity > 0) printf("\nContinuing\n");
+            break;
+        }
+
+        std::cout << "Change setting number " << choice << " to: ";
+        std::cin.getline(new_value_string, new_value_buffer_size);
+
+        if (std::cin.fail()) {
+            if (std::cin.eof()) {
+                std::cout << "Error reading standard input (stdin)\n";
+                break;
+            }
+            // input exceeded 49 characters
+            std::cin.clear();
+            std::cin.ignore(std::numeric_limits<std::streamsize>::max(), '\n');
+            std::cout << "Input too long (exceeds maximum of 49 characters)\n";
+            continue;
+        }
+
+        // only parse new_value as an integer for first seven cases
+        if (choice >= 1 && choice <= 7) {
+            char *val_end   = nullptr;
+            errno           = 0;
+            long parsed_val = std::strtol(new_value_string, &val_end, 10);
+            if (val_end == new_value_string || *val_end != '\0' || errno == ERANGE || parsed_val < std::numeric_limits<int>::min() ||
+                parsed_val > std::numeric_limits<int>::max()) {
+                std::cout << "Invalid numeric value\n";
+                continue;
+            }
+            new_value = static_cast<int>(parsed_val);
+        }
+
+        switch (choice) {
+        case 1:
+            set_sieve_primes(mystuff, new_value);
+            break;
+        case 2:
+            set_sieve_size(mystuff, new_value);
+            break;
+        case 3:
+            set_sieve_process_size(mystuff, new_value);
+            break;
+        case 4:
+            mystuff->sieve_primes_adjust = new_value;
+            break;
+        case 5:
+            mystuff->flush = new_value;
+            break;
+        case 6:
+            mystuff->verbosity = new_value;
+            break;
+        case 7:
+            mystuff->printmode = new_value;
+            break;
+        case 8:
+            set_kernel(mystuff, new_value_string);
+            break;
+        default:
+            std::cout << new_value_string << "? What's this?\n";
+            break;
+        }
     }
-    if (choice == 0)
-    {
-      if (mystuff->verbosity > 0) printf("\nContinuing\n");
-      break; // continue
-    }
-    std::cout << "Change setting number " << choice << " to:";
-    std::cin >> new_value_string;
-    new_value = atoi(new_value_string);
-    switch (choice)
-    {
-      case 1: set_sieve_primes(mystuff, new_value);
-              break;
-      case 2: set_sieve_size(mystuff, new_value);
-              break;
-      case 3: set_sieve_process_size(mystuff, new_value);
-              break;
-      case 4: mystuff->sieve_primes_adjust = new_value;
-              break;
-      case 5: mystuff->flush = new_value;
-              break;
-      case 6: mystuff->verbosity = new_value;
-              break;
-      case 7: mystuff->printmode = new_value;
-              break;
-      case 8: set_kernel(mystuff, new_value_string);
-              break;
-      default: std::cout << new_value_string << "? What's this?\n";
-              break;
-    }
-  }
 }
 
 /* returns non-zero if the GPU sieve could not be set up again with the new settings */
