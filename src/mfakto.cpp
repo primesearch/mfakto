@@ -193,7 +193,7 @@ int init_CLstreams(int gs_reinit_only)
   if (mystuff.gpu_sieving == 1)
   {
     // alloc GPU buffers, calculate the prime info and copy to device
-    gpusieve_init(&mystuff, context);
+    if (gpusieve_init(&mystuff, context) != 0) return 1;
 
     // now already set the fix parameters for the GPU sieve kernels
     // CL_CALC_MOD_INV

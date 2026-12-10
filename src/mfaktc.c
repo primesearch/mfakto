@@ -1100,7 +1100,11 @@ RET_ERROR we might have a serios problem
       {
         mystuff->sieve_primes = sieve_primes_save;
         gpusieve_free(mystuff);
-        init_CLstreams(1);
+        if (init_CLstreams(1) != 0)
+        {
+          logprintf(mystuff, "ERROR: GPU sieve initialization failed\n");
+          return RET_ERROR;
+        }
       }
     }
 /* create a list which kernels can handle this testcase */
@@ -1590,7 +1594,11 @@ int main(int argc, char **argv)
             logprintf(&mystuff, "         It is not allowed to sieve primes which are equal or bigger than the \n");
             logprintf(&mystuff, "         exponent itself.\n");
             gpusieve_free(&mystuff);
-            init_CLstreams(1);
+            if (init_CLstreams(1) != 0)
+            {
+              logprintf(&mystuff, "ERROR: GPU sieve initialization failed\n");
+              return ERR_RUNTIME;
+            }
           }
         }
         if(mystuff.stages == 1)
