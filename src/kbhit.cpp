@@ -68,7 +68,8 @@ int nread;
 
 int keyboard::getch()
 {
-char ch;
+/* unsigned, so that a non-ASCII key isn't returned as a negative value, which handle_kb_input() uses for errors */
+unsigned char ch = 0;
 
     if (peek_character != -1)
     {

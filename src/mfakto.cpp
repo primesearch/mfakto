@@ -193,7 +193,7 @@ int init_CLstreams(int gs_reinit_only)
   if (mystuff.gpu_sieving == 1)
   {
     // alloc GPU buffers, calculate the prime info and copy to device
-    gpusieve_init(&mystuff, context);
+    if (gpusieve_init(&mystuff, context) != 0) return 1;
 
     // now already set the fix parameters for the GPU sieve kernels
     // CL_CALC_MOD_INV
@@ -2954,7 +2954,11 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
 
         // the sieving
 
-        gpusieve (mystuff, k_remaining);
+        if (gpusieve (mystuff, k_remaining) != 0)
+        {
+          std::cerr << "Error: GPU sieving failed in tf_class_opencl()\n";
+          return RET_ERROR;
+        }
 
 #ifdef DETAILED_INFO
   // as a first test, copy the sieve bits into the usual sieve array - later, the kernels will do that.
@@ -3026,6 +3030,11 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
           fprintf(stderr, "Programming error: kernel %d unknown or not prepared for GPU-sieving\n", use_kernel);
           return RET_ERROR;
         }
+        if (status != CL_SUCCESS)
+        {
+          std::cerr << "Error: starting kernel " << kernel_info[use_kernel].kernelname << " failed in tf_class_opencl()\n";
+          return RET_ERROR;
+        }
         /* mark the end of this batch, see above */
         status = clEnqueueMarkerWithWaitList(QUEUE, 0, NULL, &gs_batch_events[gs_batch++ % GS_MAX_QUEUED_BATCHES]);
         if (status != CL_SUCCESS)
@@ -3045,7 +3054,11 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
         //BUG - we should call a different routine to advance the bit-to-clear values by gpusieve_size bits
         // This will be cheaper than recomputing the bit-to-clears from scratch
         // HOWEVER, the self-test code will not check this new code unless we make the gpusieve_size much smaller
-        gpusieve_init_class (mystuff, k_min);
+        if (gpusieve_init_class (mystuff, k_min) != 0)
+        {
+          std::cerr << "Error: GPU sieve initialization failed in tf_class_opencl()\n";
+          return RET_ERROR;
+        }
         continue; // don't go to the stream-scheduling code below - the GPU sieve runs the TF kernels all in one stream
       }
       mystuff->stream_status[h_ktab_index] = PREPARED;
@@ -3378,7 +3391,15 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
   print_status_line(mystuff);
 
   /* only adjust sieve_primes if there was no keyboard input handled */
-  if(handle_kb_input(mystuff) == 0 && mystuff->stats.cpu_wait >= 0.0f)
+  int kb_input = handle_kb_input(mystuff);
+  /* The class itself is complete. Report its factors below before returning the error, so that they aren't lost. */
+  int kb_failed = (kb_input < 0);
+  if (kb_failed)
+  {
+    std::cerr << "Error: GPU sieve initialization failed in tf_class_opencl()\n";
+  }
+
+  if(kb_input == 0 && mystuff->stats.cpu_wait >= 0.0f)
   {
 /* if SievePrimesAdjust is enable lets try to get 2 % < CPU wait < 6% */
     if(mystuff->sieve_primes_adjust == 1 && mystuff->stats.cpu_wait > 6.0f && mystuff->sieve_primes < mystuff->sieve_primes_upper_limit && (mystuff->mode != MODE_SELFTEST_SHORT))
@@ -3477,6 +3498,8 @@ int tf_class_opencl(cl_ulong k_min, cl_ulong k_max, mystuff_t *mystuff, enum GPU
   {
     print_factor(mystuff, factorsfound, NULL, 0.0);
   }
+
+  if (kb_failed) return RET_ERROR; /* this class's factors are reported, but the rest of the range wasn't tested */
 
   return factorsfound;
 }

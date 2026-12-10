@@ -765,7 +765,11 @@ other return value
 
   if (mystuff->gpu_sieving == 1)
   {
-    gpusieve_init_exponent(mystuff);
+    if (gpusieve_init_exponent(mystuff) != 0)
+    {
+      logprintf(mystuff, "ERROR: GPU sieve initialization for M%u failed\n", mystuff->exponent);
+      return RET_ERROR;
+    }
   }
 
   for(; cur_class <= max_class; cur_class++)
@@ -789,7 +793,11 @@ other return value
 
         if (mystuff->gpu_sieving == 1)
         {
-          gpusieve_init_class(mystuff, k_min+cur_class);
+          if (gpusieve_init_class(mystuff, k_min+cur_class) != 0)
+          {
+            logprintf(mystuff, "ERROR: GPU sieve initialization for class %d failed\n", cur_class);
+            return RET_ERROR;
+          }
           if ((use_kernel >= BARRETT79_MUL32_GS) && (use_kernel < UNKNOWN_GS_KERNEL))
           {
             numfactors = tf_class_opencl (k_min+cur_class, k_max, mystuff, use_kernel);
@@ -1092,7 +1100,11 @@ RET_ERROR we might have a serios problem
       {
         mystuff->sieve_primes = sieve_primes_save;
         gpusieve_free(mystuff);
-        init_CLstreams(1);
+        if (init_CLstreams(1) != 0)
+        {
+          logprintf(mystuff, "ERROR: GPU sieve initialization failed\n");
+          return RET_ERROR;
+        }
       }
     }
 /* create a list which kernels can handle this testcase */
@@ -1341,8 +1353,7 @@ int main(int argc, char **argv)
         tmp = (int)strtol(argv[i+1],&ptr,10);
       else
         tmp = 0;
-      perftest(tmp, devicenumber);
-      return ERR_OK;
+      return perftest(tmp, devicenumber) == 0 ? ERR_OK : ERR_RUNTIME;
     }
     else if(!strcmp((char*)"--timertest", argv[i]))
     {
@@ -1583,7 +1594,11 @@ int main(int argc, char **argv)
             logprintf(&mystuff, "         It is not allowed to sieve primes which are equal or bigger than the \n");
             logprintf(&mystuff, "         exponent itself.\n");
             gpusieve_free(&mystuff);
-            init_CLstreams(1);
+            if (init_CLstreams(1) != 0)
+            {
+              logprintf(&mystuff, "ERROR: GPU sieve initialization failed\n");
+              return ERR_RUNTIME;
+            }
           }
         }
         if(mystuff.stages == 1)
