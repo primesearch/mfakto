@@ -238,14 +238,17 @@ static void handle_menu(mystuff_t *mystuff)
             }
         }
 
-        // parse menu choice safely
-        char *choice_end   = nullptr;
-        errno              = 0;
-        long parsed_choice = std::strtol(choice_string, &choice_end, 10);
-        if (choice_end == choice_string || (*choice_end != '\n' && *choice_end != '\0') || errno == ERANGE ||
-            parsed_choice < std::numeric_limits<int>::min() || parsed_choice > std::numeric_limits<int>::max()) {
-            std::cout << "Invalid setting number\n";
-            continue;
+        // parse menu choice safely; an empty line continues, like 0
+        long parsed_choice = 0;
+        if (choice_string[std::strspn(choice_string, " \t\r\n")] != '\0') {
+            char *choice_end = nullptr;
+            errno            = 0;
+            parsed_choice    = std::strtol(choice_string, &choice_end, 10);
+            if (choice_end == choice_string || (*choice_end != '\n' && *choice_end != '\0') || errno == ERANGE ||
+                parsed_choice < std::numeric_limits<int>::min() || parsed_choice > std::numeric_limits<int>::max()) {
+                std::cout << "Invalid setting number\n";
+                continue;
+            }
         }
         choice = static_cast<int>(parsed_choice);
 
